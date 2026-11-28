@@ -1,10 +1,16 @@
 import { describe, expect, test } from "vitest";
 
+import { BrowserPrefsSchema } from "./browser-settings";
 import {
-  activeType,
+  CATALOG_TYPES,
   catalogEntries,
-  countByType,
-  filterEntries,
+  dropIndex,
+  groupByType,
+  moveKeyToIndex,
+  reorderTypes,
+  resolveTypeOrder,
+  searchEntries,
+  siblingDropThresholds,
   type SkillsResult,
 } from "./catalog";
 
@@ -89,15 +95,15 @@ describe("catalogEntries", () => {
     expect(commands.map((entry) => entry.name)).not.toContain("review");
   });
 
-  test("orders rows by type, then by name", () => {
+  test("orders rows by type, project first and built-in last, then by name", () => {
     expect(catalogEntries(everything, "skills").map((entry) => entry.name)).toEqual([
-      "batch",
-      "review",
       "deploy",
       "lint",
       "notes",
       "audit",
       "zeta",
+      "batch",
+      "review",
     ]);
   });
 
@@ -121,31 +127,7 @@ describe("catalogEntries", () => {
   });
 });
 
-describe("countByType", () => {
-  test("lists only the types present, in the fixed order, summing to the total", () => {
-    const entries = catalogEntries(
-      result({
-        skills: [discovered("zeta", "plugin"), discovered("a", "repo"), discovered("b", "repo")],
-        reportedSkills: [reported("review")],
-      }),
-      "skills",
-    );
-    const counts = countByType(entries);
-    expect(counts.types).toEqual([
-      { type: "built-in", count: 1 },
-      { type: "repository", count: 2 },
-      { type: "plugin", count: 1 },
-    ]);
-    expect(counts.total).toBe(4);
-    expect(counts.types.reduce((sum, { count }) => sum + count, 0)).toBe(counts.total);
-  });
-
-  test("offers no type for an empty list", () => {
-    expect(countByType(catalogEntries(result({}), "commands"))).toEqual({ total: 0, types: [] });
-  });
-});
-
-describe("filterEntries", () => {
+describe("searchEntries", () => {
   const entries = catalogEntries(
     result({
       skills: [
@@ -156,38 +138,105 @@ describe("filterEntries", () => {
     }),
     "skills",
   );
-  const names = (filter: Parameters<typeof filterEntries>[1]) =>
-    filterEntries(entries, filter).map((entry) => entry.name);
+  const names = (search: string) => searchEntries(entries, search).map((entry) => entry.name);
 
-  test("returns everything with no type and no search", () => {
-    expect(names({ type: null, search: "  " })).toEqual(["batch", "review", "deploy", "notes"]);
-  });
-
-  test("narrows to one type", () => {
-    expect(names({ type: "built-in", search: "" })).toEqual(["batch", "review"]);
+  test("returns everything for a blank search", () => {
+    expect(names("  ")).toEqual(["deploy", "notes", "batch", "review"]);
   });
 
   test("searches names and descriptions, ignoring case", () => {
-    expect(names({ type: null, search: "REVIEW" })).toEqual(["review", "notes"]);
-  });
-
-  test("applies the type and the search together", () => {
-    expect(names({ type: "personal", search: "review" })).toEqual(["notes"]);
-    expect(names({ type: "project", search: "review" })).toEqual([]);
+    expect(names("REVIEW")).toEqual(["notes", "review"]);
   });
 });
 
-describe("activeType", () => {
-  const counts = countByType(
-    catalogEntries(result({ skills: [discovered("deploy", "project")] }), "skills"),
-  );
-
-  test("keeps a selected type that is still listed", () => {
-    expect(activeType(counts, "project")).toBe("project");
+describe("resolveTypeOrder", () => {
+  test("defaults to project first and built-in last", () => {
+    expect(resolveTypeOrder([])).toEqual([...CATALOG_TYPES]);
+    expect(CATALOG_TYPES[0]).toBe("project");
+    expect(CATALOG_TYPES.at(-1)).toBe("built-in");
   });
 
-  test("falls back to every type once the selected one is gone", () => {
-    expect(activeType(counts, "plugin")).toBeNull();
-    expect(activeType(counts, null)).toBeNull();
+  test("keeps a stored order, dropping unknown names and repeats, appending missing types", () => {
+    expect(resolveTypeOrder(["built-in", "gone", "plugin", "built-in"])).toEqual([
+      "built-in",
+      "plugin",
+      "project",
+      "repository",
+      "personal",
+      "admin",
+    ]);
+  });
+
+  test("reads a document saved by another build", () => {
+    const prefs = BrowserPrefsSchema.parse({ typeOrder: ["built-in", "future-type"] });
+    expect(resolveTypeOrder(prefs.typeOrder)[0]).toBe("built-in");
+    expect(prefs.collapsed).toEqual({ skills: [], commands: [] });
+  });
+});
+
+describe("groupByType", () => {
+  const entries = catalogEntries(everything, "skills");
+
+  test("makes one section per type present, in the given order, keeping row order", () => {
+    const sections = groupByType(entries, resolveTypeOrder(["built-in", "plugin"]));
+    expect(sections.map((section) => section.type)).toEqual([
+      "built-in",
+      "plugin",
+      "project",
+      "repository",
+      "personal",
+      "admin",
+    ]);
+    expect(sections[0].entries.map((entry) => entry.name)).toEqual(["batch", "review"]);
+    expect(sections.reduce((sum, section) => sum + section.entries.length, 0)).toBe(
+      entries.length,
+    );
+  });
+
+  test("leaves out types with nothing in them", () => {
+    const commands = catalogEntries(everything, "commands");
+    expect(groupByType(commands, [...CATALOG_TYPES]).map((section) => section.type)).toEqual([
+      "built-in",
+    ]);
+    expect(groupByType([], [...CATALOG_TYPES])).toEqual([]);
+  });
+});
+
+describe("reordering sections", () => {
+  test("moveKeyToIndex moves one key and clamps the target", () => {
+    expect(moveKeyToIndex(["a", "b", "c"], "c", 0)).toEqual(["c", "a", "b"]);
+    expect(moveKeyToIndex(["a", "b", "c"], "a", 99)).toEqual(["b", "c", "a"]);
+    expect(moveKeyToIndex(["a", "b", "c"], "b", -1)).toEqual(["b", "a", "c"]);
+  });
+
+  test("reorderTypes moves among the visible types and leaves hidden ones in place", () => {
+    const order = [...CATALOG_TYPES];
+    // Only Project, Personal and Built-in are on screen; Built-in is dragged to the top.
+    expect(reorderTypes(order, ["project", "personal", "built-in"], "built-in", 0)).toEqual([
+      "built-in",
+      "repository",
+      "project",
+      "admin",
+      "plugin",
+      "personal",
+    ]);
+  });
+
+  test("dropIndex counts the sibling thresholds the pointer has passed", () => {
+    expect(dropIndex([10, 50, 90], 5)).toBe(0);
+    expect(dropIndex([10, 50, 90], 60)).toBe(2);
+    expect(dropIndex([10, 50, 90], 120)).toBe(3);
+  });
+
+  test("siblingDropThresholds uses midpoints for short sections and near-edge caps for tall ones", () => {
+    const boxes = [
+      { top: 0, height: 34 }, // collapsed (center 17)
+      { top: 40, height: 180 }, // expanded
+      { top: 226, height: 1200 }, // very tall expanded
+    ];
+    // Dragging index 1 up past collapsed index 0 uses 17; down past tall index 2 caps at 226 + 48 = 274.
+    expect(siblingDropThresholds(boxes, 1)).toEqual([17, 274]);
+    // Dragging index 2 up into expanded index 1 caps at (40 + 180) - 48 = 172.
+    expect(siblingDropThresholds(boxes, 2)).toEqual([17, 172]);
   });
 });

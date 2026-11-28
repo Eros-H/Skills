@@ -1,10 +1,10 @@
 import type { PluginButtonContentProps, PluginHostProps } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/react-native";
 import { useCallback, useMemo } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { CatalogBrowser } from "./browser";
 import type { Catalog } from "./catalogs";
+import { QuietButton } from "./controls";
 
 /** Which agent's tab the popover's open button leads to: the pill's own. */
 export type TabTarget = { workspaceId: string; agentId: string };
@@ -62,14 +62,8 @@ function CatalogPopoverBody({
         justifyContent: "space-between" as const,
         marginBottom: PADDING,
       },
-      title: { color: theme.colors.foreground, fontSize: 15 },
-      open: {
-        flexDirection: "row" as const,
-        alignItems: "center" as const,
-        gap: 4,
-        marginLeft: "auto" as const,
-      },
-      openLabel: { color: theme.colors.accent, fontSize: 13 },
+      title: { color: theme.colors.foreground, fontSize: 15, fontWeight: "600" as const },
+      open: { marginLeft: "auto" as const },
     }),
     [theme],
   );
@@ -84,16 +78,15 @@ function CatalogPopoverBody({
       <View style={styles.header}>
         {/* A compact layout presents this as a sheet the host already titles. */}
         {compact ? null : <Text style={styles.title}>{catalog.title}</Text>}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Open the ${catalog.title} tab`}
-          hitSlop={8}
-          style={styles.open}
-          onPress={handleOpenTab}
-        >
-          <Text style={styles.openLabel}>Open tab</Text>
-          <Icon name="Maximize2" size={13} color={theme.colors.accent} />
-        </Pressable>
+        <View style={styles.open}>
+          <QuietButton
+            theme={theme}
+            icon="Maximize2"
+            label="Open tab"
+            accessibilityLabel={`Open the ${catalog.title} tab`}
+            onPress={handleOpenTab}
+          />
+        </View>
       </View>
       {/* The composer under this popover is already the agent's, so a successful
           invoke only has to get out of the way of the turn it started. */}

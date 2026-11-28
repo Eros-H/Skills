@@ -9,9 +9,9 @@ either.
 Skills Enhanced is a fork of the [`skills` plugin](https://github.com/gpambrozio/paseo-plugins/tree/main/skills)
 from gpambrozio/paseo-plugins, under the MIT license; the original copyright is retained in
 [LICENSE](LICENSE). On top of upstream it gives session commands their own pill, popover, tab and
-Command Center item, shows a type pill on every row, and adds a filter that narrows a list to one
-type. Its plugin id is `paseo-skills`, distinct from upstream's `skills`, so both can be installed
-side by side.
+Command Center item, groups every list into collapsible, drag-to-reorder type sections with distinct
+type pills, and persists section order and fold state per device. Its plugin id is `paseo-skills`,
+distinct from upstream's `skills`, so both can be installed side by side.
 
 Works with every provider. Claude, Codex, and Hermes additionally get their skill files scanned
 off disk, which is what gives a skill a source, a path, and a rendered body; every other provider
@@ -19,7 +19,7 @@ shows what its running session reports.
 
 ## Install
 
-Requires the Paseo CLI, daemon, and app **0.11.0 or newer**. The daemon needs
+Requires the Paseo CLI, daemon, and app **0.18.1 or newer**. The daemon needs
 `"pluginsEnabled": true` in its `config.json`.
 
 ```bash
@@ -46,8 +46,9 @@ reaches the same panel: focus a workspace tab holding an agent, press ⌘K, and 
 The **Commands** pill beside it does the same for the session commands the agent reports — `/clear`,
 `/compact` and the like — with its own popover, tab, and Command Center item.
 
-Every row carries its type: Built-in, Project, Repository, Personal, Admin, or Plugin. The button
-beside the search field filters the list to one of the types it holds.
+Entries are grouped by type — Project, Repository, Personal, Admin, Plugin, and Built-in by
+default — into collapsible sections that can be dragged into any order on web. Collapse state and
+section order persist on the device.
 
 ## Development
 
@@ -68,7 +69,8 @@ A failed reload stays failed; Paseo does not restore the previous code.
 | `index.client.tsx`                  | Client wiring: the panel, the Command Center item, the pills. |
 | `index.server.ts`                   | Server wiring: the two RPC handlers.                        |
 | `shared/skills.ts`                  | zod RPC contracts, imported by both runtimes.               |
-| `shared/catalog.ts`                 | Which entries are Skills and which Commands; row types, counts, filtering. |
+| `shared/catalog.ts`                 | Which entries are Skills and which Commands; row types, grouping, reordering, search. |
+| `shared/browser-settings.ts`        | Device-scoped settings schema for section order and collapse state. |
 | `server/skills.ts`                  | RPC handlers; resolves the agent, dispatches by provider.   |
 | `server/resolve/claude.ts`          | Claude project, repository, personal, and plugin skills.    |
 | `server/resolve/codex.ts`           | Codex project, repository, personal, and admin skills.      |
@@ -78,8 +80,11 @@ A failed reload stays failed; Paseo does not restore the previous code.
 | `server/resolve/frontmatter.ts`     | `SKILL.md` frontmatter parsing.                             |
 | `server/resolve/reported.ts`        | Splits session-reported entries discovery did not find.     |
 | `client/catalogs.ts`                | What tells Skills and Commands apart: list, title, icon, nouns. |
-| `client/browser.tsx`                | List, search, type filter, detail, invoke — drawn by every panel and popover. |
-| `client/source-type.tsx`            | The row's type pill, and the type filter's button and menu. |
+| `client/browser.tsx`                | List, search, draggable collapsible type sections, detail, invoke — drawn by every panel and popover. |
+| `client/browser-prefs.ts`           | Optimistic device-settings hook for section order and collapse state. |
+| `client/controls.tsx`               | Shared Paseo-styled buttons (`QuietButton`, `PrimaryButton`) and text inputs (`Field`). |
+| `client/drag-reorder.ts`            | Pointer drag-to-reorder engine for type sections on web.    |
+| `client/source-type.tsx`            | Coloured type pills for section headers in dark and light themes. |
 | `client/panel.tsx`                  | A catalog's panel: the browser as a whole tab.              |
 | `client/popover.tsx`                | A pill's popover: the browser, plus a button to its panel.  |
 | `client/pill.tsx`                   | The composer pills and the registration loop that owns them. |

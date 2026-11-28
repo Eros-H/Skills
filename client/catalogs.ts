@@ -26,7 +26,7 @@ export const SKILLS: Catalog = {
   icon: "Sparkles",
   keywords: ["skill", "skills", "agent skills"],
   searchPlaceholder: "Search skills",
-  backLabel: "← All skills",
+  backLabel: "All skills",
   emptyMessage: "No skills found.",
   noMatchMessage: "No skills match that search.",
 };
@@ -37,7 +37,7 @@ export const COMMANDS: Catalog = {
   icon: "SquareSlash",
   keywords: ["command", "commands", "slash commands"],
   searchPlaceholder: "Search commands",
-  backLabel: "← All commands",
+  backLabel: "All commands",
   emptyMessage: "No commands found.",
   noMatchMessage: "No commands match that search.",
 };

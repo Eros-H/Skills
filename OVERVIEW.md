@@ -3,20 +3,19 @@ Skills Enhanced lists the agent skills and the session commands available to an 
 It builds on the [Skills plugin](https://github.com/gpambrozio/paseo-plugins/tree/main/skills) from gpambrozio/paseo-plugins and adds:
 
 - **Separate Skills and Commands.** Session commands such as `/clear` and `/compact` get their own composer pill, popover, tab and Command Center item instead of sharing the skills list.
-- **Type pills.** Every row is labelled Built-in, Project, Repository, Personal, Admin or Plugin, and each list is ordered by type, then name.
-- **Type filter.** A button beside the search field narrows the list to one of the types it holds, with a count for each.
+- **Collapsible, reorderable type sections.** Entries are grouped into Project, Repository, Personal, Admin, Plugin and Built-in sections with distinct coloured pills; collapse any section or drag sections into your preferred order, persisted per device.
 
 Its plugin id is `paseo-skills`, so it can be installed alongside the original Skills plugin.
 
 ## How it works
 
-Press the **Skills** or **Commands** pill above an agent's composer; its badge shows how many entries it lists. The popover lets you search, filter by type, open an entry, add arguments and press **Invoke**. **Open tab** opens the same list as a full workspace tab, which also shows a skill's path and its whole `SKILL.md`. Both tabs are also available from the Command Center.
+Press the **Skills** or **Commands** pill above an agent's composer; its badge shows how many entries it lists. The popover lets you search, collapse or reorder type sections, open an entry, add arguments and press **Invoke**. **Open tab** opens the same list as a full workspace tab, which also shows a skill's path and its whole `SKILL.md`. Both tabs are also available from the Command Center.
 
 It works with every provider. For Claude, Codex and Hermes agents it scans skill directories on the daemon host, which gives each skill a type, a path and a rendered body. For other providers it lists what the running session reports.
 
 ## Setup
 
-Requires Paseo 0.11.0 or newer on the daemon and the app. There are no settings, accounts or tokens.
+Requires Paseo 0.18.1 or newer on the daemon and the app. No accounts or tokens are required; section order and collapse state are saved locally per device.
 
 ## Data access
 
