@@ -74,6 +74,7 @@ beforeEach(async () => {
     agentsHome: path.join(root, "agents-home"),
     adminSkillsDir: path.join(root, "etc", "codex", "skills"),
     hermesHome: path.join(root, "hermes-home"),
+    geminiHome: path.join(root, "gemini-home"),
   };
 });
 
@@ -132,6 +133,29 @@ describe("createListSkillsHandler", () => {
 
     expect(result.name).toBe("paseo");
     expect(result.body).toBe("Body for paseo.\n");
+  });
+
+  test("lists and reads antigravity skills for an antigravity agent", async () => {
+    const cwd = path.join(root, "work");
+    await writeSkill(path.join(cwd, ".agents", "skills"), "deploy", "Deploys the app");
+    await writeSkill(path.join(roots.geminiHome, "config", "skills"), "review", "Reviews code");
+    const context = contextFor({ id: "agent-1", provider: "antigravity", cwd });
+
+    const listed = await createListSkillsHandler(roots)({ agentId: "agent-1" }, context);
+
+    expect(listed.scanned).toBe(true);
+    expect(listed.provider).toBe("antigravity");
+    expect(listed.skills.map((skill) => [skill.name, skill.source.kind])).toEqual([
+      ["deploy", "project"],
+      ["review", "personal"],
+    ]);
+
+    const projectSkill = listed.skills.find((skill) => skill.name === "deploy")!;
+    const read = await createReadSkillHandler(roots)(
+      { agentId: "agent-1", skillId: projectSkill.id },
+      context,
+    );
+    expect(read.body).toBe("Body for deploy.\n");
   });
 
   test("reports an unscanned provider instead of an empty list", async () => {
@@ -262,12 +286,13 @@ describe("defaultSkillRoots", () => {
     expect(roots.hermesHome).toBe("/custom/hermes");
   });
 
-  test("falls back to ~/.codex and always uses ~/.claude and ~/.agents", () => {
+  test("falls back to ~/.codex and always uses ~/.claude, ~/.agents, and ~/.gemini", () => {
     const roots = defaultSkillRoots({} as NodeJS.ProcessEnv);
     expect(roots.codexHome).toBe(path.join(os.homedir(), ".codex"));
     expect(roots.claudeHome).toBe(path.join(os.homedir(), ".claude"));
     expect(roots.agentsHome).toBe(path.join(os.homedir(), ".agents"));
     expect(roots.hermesHome).toBe(path.join(os.homedir(), ".hermes"));
+    expect(roots.geminiHome).toBe(path.join(os.homedir(), ".gemini"));
   });
 });
 

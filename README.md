@@ -13,9 +13,9 @@ Command Center item, groups every list into collapsible, drag-to-reorder type se
 type pills, and persists section order and fold state per device. Its plugin id is `paseo-skills`,
 distinct from upstream's `skills`, so both can be installed side by side.
 
-Works with every provider. Claude, Codex, and Hermes additionally get their skill files scanned
-off disk, which is what gives a skill a source, a path, and a rendered body; every other provider
-shows what its running session reports.
+Works with every provider. Claude, Codex, Hermes, and Antigravity additionally get their skill
+files scanned off disk, which is what gives a skill a source, a path, and a rendered body; every
+other provider shows what its running session reports.
 
 ## Install
 
@@ -74,6 +74,7 @@ A failed reload stays failed; Paseo does not restore the previous code.
 | `server/skills.ts`                  | RPC handlers; resolves the agent, dispatches by provider.   |
 | `server/resolve/claude.ts`          | Claude project, repository, personal, and plugin skills.    |
 | `server/resolve/codex.ts`           | Codex project, repository, personal, and admin skills.      |
+| `server/resolve/antigravity.ts`     | Antigravity project, repository, and personal skills.       |
 | `server/resolve/repo-root.ts`       | Walks up for `.git`, and lists the directories in between.  |
 | `server/resolve/skill-directory.ts` | Scans one `skills` directory, and a whole search path.      |
 | `server/resolve/skill-entry.ts`     | Entry types, skill id construction, first-wins dedupe.      |
