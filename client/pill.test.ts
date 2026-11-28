@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contributePills } from "./pill";
 
 vi.mock("@getpaseo/plugin/client/react-native", () => ({ Icon: () => null }));
-vi.mock("./skills-query", () => ({ useSkillsQuery: () => ({}), countEntries: () => 0 }));
+vi.mock("./skills-query", () => ({ useSkillsQuery: () => ({}) }));
 // The popover draws with react-native, which does not load under node. The stand-in
-// keeps the one thing the pill wires into it: the call that opens the Skills tab.
+// keeps the one thing the pill wires into it: the call that opens its catalog's tab.
 vi.mock("./popover", () => ({
-  createSkillsPopover: (openTab: (target: unknown) => void) =>
+  createCatalogPopover: (_catalog: unknown, openTab: (target: unknown) => void) =>
     Object.assign(() => null, { openTab }),
 }));
 
@@ -34,13 +34,12 @@ function listOf(agents: Agent[]) {
  * would hear nothing; without it, a 0.8 client that only has the listener.
  */
 type Button = {
-  title: string;
-  label?: string;
   behavior: { kind: string; Content?: { openTab(target: unknown): void } };
 };
+type Pill = { id: string; agentId: string; workspaceId: string; button: Button };
 
 function fakeClient(options: { observing: boolean; agents: () => Agent[] }) {
-  const pills: { agentId: string; workspaceId: string; button: Button; removed: boolean }[] = [];
+  const pills: (Pill & { removed: boolean })[] = [];
   const openedPanels: unknown[][] = [];
   const lists: Record<string, unknown>[] = [];
   let observer: Observer | null = null;
@@ -77,13 +76,13 @@ function fakeClient(options: { observing: boolean; agents: () => Agent[] }) {
     openPanel(...args: unknown[]) {
       openedPanels.push(args);
     },
-    addComposerPill(pill: { agentId: string; workspaceId: string; button: Button }) {
-      const entry = {
-        agentId: pill.agentId,
-        workspaceId: pill.workspaceId,
-        button: pill.button,
-        removed: false,
-      };
+    addComposerPill(pill: Pill) {
+      // Paseo rejects a second live button with the same id on one agent.
+      const duplicate = pills.some(
+        (other) => !other.removed && other.id === pill.id && other.agentId === pill.agentId,
+      );
+      if (duplicate) throw new Error(`Duplicate plugin button: ${pill.id}`);
+      const entry = { ...pill, removed: false };
       pills.push(entry);
       return {
         update() {},
@@ -98,10 +97,20 @@ function fakeClient(options: { observing: boolean; agents: () => Agent[] }) {
     pills,
     lists,
     openedPanels,
+    /** The agents that have live pills, each once however many pills it has. */
     live: () =>
+      [
+        ...new Set(
+          pills
+            .filter((pill) => !pill.removed)
+            .map((pill) => `${pill.agentId}@${pill.workspaceId}`),
+        ),
+      ].sort(),
+    /** The ids of one agent's live pills. */
+    liveIds: (agentId: string) =>
       pills
-        .filter((pill) => !pill.removed)
-        .map((pill) => `${pill.agentId}@${pill.workspaceId}`)
+        .filter((pill) => !pill.removed && pill.agentId === agentId)
+        .map((pill) => pill.id)
         .sort(),
     get released() {
       return released;
@@ -148,10 +157,13 @@ describe("composer pills on a 0.9 client", () => {
     expect(fake.lists[0]?.signal).toBeInstanceOf(AbortSignal);
     expect(fake.listening).toBe(false);
     expect(fake.live()).toEqual(["a1@w1", "a2@w2"]);
+    expect(fake.liveIds("a1")).toEqual(["commands", "skills"]);
+    expect(fake.liveIds("a2")).toEqual(["commands", "skills"]);
 
     // A session created after load: the case that used to need a plugin reload.
     fake.update({ kind: "upsert", agent: { id: "a4", workspaceId: "w4" } });
     expect(fake.live()).toContain("a4@w4");
+    expect(fake.liveIds("a4")).toEqual(["commands", "skills"]);
 
     const registrations = fake.pills.length;
     fake.update({ kind: "upsert", agent: { id: "a4", workspaceId: "w4" } });
@@ -160,9 +172,11 @@ describe("composer pills on a 0.9 client", () => {
     fake.update({ kind: "upsert", agent: { id: "a4", workspaceId: "w9" } });
     expect(fake.live()).toContain("a4@w9");
     expect(fake.live()).not.toContain("a4@w4");
+    expect(fake.liveIds("a4")).toEqual(["commands", "skills"]);
 
     fake.update({ kind: "remove", agentId: "a2" });
     expect(fake.live()).toEqual(["a1@w1", "a4@w9"]);
+    expect(fake.liveIds("a2")).toEqual([]);
 
     // A reconnect snapshot replaces the set and keeps unchanged registrations.
     const beforeReconnect = fake.pills.length;
@@ -171,7 +185,7 @@ describe("composer pills on a 0.9 client", () => {
       { id: "a5", workspaceId: "w5" },
     ]);
     expect(fake.live()).toEqual(["a1@w1", "a5@w5"]);
-    expect(fake.pills).toHaveLength(beforeReconnect + 1);
+    expect(fake.pills.slice(beforeReconnect).every((pill) => pill.agentId === "a5")).toBe(true);
 
     // Paseo releases an observation whose re-request fails; it has to come back.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -217,8 +231,8 @@ describe("composer pills on a 0.8 client", () => {
   });
 });
 
-describe("the composer pill's button", () => {
-  it("opens a popover, and the popover's tab button opens that agent's Skills tab", async () => {
+describe("an agent's composer pills", () => {
+  it("each open a popover whose tab button opens that agent's tab of the same catalog", async () => {
     const fake = fakeClient({
       observing: false,
       agents: () => [{ id: "a1", workspaceId: "w1" }],
@@ -227,15 +241,21 @@ describe("the composer pill's button", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    const button = fake.pills[0]?.button;
-    expect(button?.title).toBe("Skills");
-    expect(button?.label).toBe("Skills");
-    expect(button?.behavior.kind).toBe("popover");
-    // Pressing the pill no longer opens the tab by itself.
+    expect(fake.liveIds("a1")).toEqual(["commands", "skills"]);
+    expect(fake.pills.every((pill) => pill.button.behavior.kind === "popover")).toBe(true);
+    // Registering a pill does not open a tab by itself.
     expect(fake.openedPanels).toEqual([]);
 
-    button?.behavior.Content?.openTab({ workspaceId: "w1", agentId: "a1" });
-    expect(fake.openedPanels).toEqual([["skills", { workspaceId: "w1", agentId: "a1" }]]);
+    const target = { workspaceId: "w1", agentId: "a1" };
+    const skills = fake.pills.find((pill) => pill.id === "skills");
+    const commands = fake.pills.find((pill) => pill.id === "commands");
+    skills?.button.behavior.Content?.openTab(target);
+    expect(fake.openedPanels).toEqual([["skills", target]]);
+    commands?.button.behavior.Content?.openTab(target);
+    expect(fake.openedPanels).toEqual([
+      ["skills", target],
+      ["commands", target],
+    ]);
 
     cleanup();
   });

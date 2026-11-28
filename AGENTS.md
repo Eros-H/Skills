@@ -16,8 +16,8 @@ status: canonical
   `git fetch upstream main && git checkout --detach upstream/main && git subtree split --prefix=skills HEAD -b upstream-skills && git checkout <branch> && git merge upstream-skills`.
   The split is deterministic, so already-merged history re-splits to the same SHAs.
 
-A Paseo plugin that lists the agent skills available to an agent session, shows where each one
-comes from, renders its `SKILL.md`, and invokes it.
+A Paseo plugin that lists the agent skills and the session commands available to an agent session,
+shows where each one comes from, renders a skill's `SKILL.md`, and invokes either.
 
 Discovery reads the filesystem, and that is why the design looks the way it does: two of the three
 goals — source and rendered body — need the `SKILL.md` itself, which the live session cannot supply.
@@ -75,9 +75,22 @@ Nothing catches these at compile time:
   copy there in place when the user edited it — it now writes only `~/.agents` and `~/.claude`.
   Paseo's own `listCodexSkills` is stale on this; do not "fix" the resolver back to matching it.
 - **A source kind lives in three files.** `SkillSourceKind` (`server/resolve/skill-entry.ts`), the
-  zod enum (`shared/skills.ts`), and `SOURCE_ORDER` (`client/browser.tsx`). The first two disagreeing
-  fails validation at runtime; a kind missing from the third sorts to the top of the panel, since
-  `indexOf` returns `-1`.
+  zod enum (`shared/skills.ts`), and `SOURCE_TYPES` (`shared/catalog.ts`), which maps each kind to
+  the type a row shows. The first two disagreeing fails validation at runtime; the third is keyed
+  by the zod enum's type, so a kind missing from it fails the typecheck. A new *type* also needs
+  its place in `CATALOG_TYPES` there — that array is the order of both the list and the filter —
+  and its label in `client/source-type.tsx`.
+- **Skills and Commands are one implementation, taken twice.** A `Catalog` (`client/catalogs.ts`)
+  is the whole difference: which list it reads out of `skills.list`, its title, its icon and its
+  nouns. Its `id` is at once the list, the panel id and the composer pill id, which is what makes
+  **Open tab** land on the tab of the pill it was pressed in. The browser, the popover, the panel
+  and the pill registration all take a catalog; a change to one list that is not a `Catalog` field
+  is a change to both.
+- **What goes in which list, and how it is typed, ordered, counted and filtered, is
+  `shared/catalog.ts`** — pure, and the only place those rules live. The browser's rows, the
+  filter's counts and the pill's badge all read it, so the badge always equals the number of rows
+  its own list holds. Commands are the session-reported entries the provider classified as
+  commands; Skills are everything else.
 - **Claude plugin scoping keys on `projectPath`, not on `scope`.** Real manifests carry
   `scope: "local"` entries that are per-project. An entry with a `projectPath` applies only inside
   it; one without applies everywhere.
@@ -90,14 +103,14 @@ Nothing catches these at compile time:
   `server/resolve/reported.ts` is belt and braces rather than load-bearing — but it costs one
   `typeof` and it documents that the boundary is a runtime one. Keep it.
 - **Nothing in Paseo enumerates registered panels.** `addWorkspacePanel` registers the tab type
-  only; the panel is reachable because the Command Center item and the pill's popover (its **Open
+  only; each panel is reachable because its Command Center item and its pill's popover (its **Open
   tab** button) both call `openPanel`. Remove both and the panel exists but cannot be opened.
 - **The panel and the pill's popover are one browser.** `client/browser.tsx` owns the list, the
-  search, both detail screens and the invoke; `SkillsPanel` and the popover only frame it and say
-  what happens after a send — the panel moves to the agent's tab, the popover calls `close()`. The
-  popover is a host surface that already scrolls and pads, so `frame="popover"` draws a plain
-  `View`; a `ScrollView` inside it would fight the host's for the gesture. Its size is the host's:
-  280–420 wide and at most 440 tall, hardcoded in the app, with no size field in the button
+  search, the type filter, both detail screens and the invoke; the panel and the popover only frame
+  it and say what happens after a send — the panel moves to the agent's tab, the popover calls
+  `close()`. The popover is a host surface that already scrolls and pads, so `frame="popover"`
+  draws a plain `View`; a `ScrollView` inside it would fight the host's for the gesture. Its size
+  is the host's: 280–420 wide and at most 440 tall, hardcoded in the app, with no size field in the button
   descriptor to raise it. The popover's skill detail also leaves out the path and **Copy path**,
   which only the tab shows.
 - **The popover's pages share the host's one scroll offset**, and no plugin API moves it. A detail
@@ -105,6 +118,13 @@ Nothing catches these at compile time:
   Invoke out of view, so `detailLines` caps the popover's detail (description and `SKILL.md`
   excerpt) to fit inside the 440-point surface: with nothing left to scroll, the offset falls back
   to the top. Anything added to that detail has to keep it under that height.
+- **The type filter's menu is drawn in the flow, not floated.** It sits under the search row and
+  pushes the list down. The popover clips what leaves it and is only as tall as its content, so a
+  floating menu over a two-row list would lose its lower options.
+- **A row's type pill is as tall as the name's line.** `TITLE_LINE_HEIGHT` in `client/browser.tsx`
+  is both the name's `lineHeight` and the pill's `height`. The argument hint nested in the name
+  uses a smaller line height on purpose: a second font on the same baseline otherwise stretches
+  the line past the pill.
 - **A send outlives the screen that started it.** The user can go back, pick another skill, or
   close and reopen the popover before `send` answers, and the popover's `close()` is not scoped to
   one opening. `sendInvocation` (`client/invoke.ts`) reports success only while the detail that
@@ -125,12 +145,14 @@ Nothing catches these at compile time:
 - **The count reaches the label through the icon.** A declarative button has no render to hang a
   query on, so `client/pill.tsx` makes `button.icon` a component, runs `useSkillsQuery` there, and
   calls `update({ label })` from an effect. That is what keeps the badge's `skills.list` call
-  bounded to visible agents: `contributePills` registers a pill for every agent on the host, but
-  the host mounts one only when that agent's composer is on screen. Fetching the count at
-  registration instead would scan for every agent that exists.
+  bounded to visible agents: `contributePills` registers pills for every agent on the host, but
+  the host mounts them only when that agent's composer is on screen. Fetching the count at
+  registration instead would scan for every agent that exists. An agent's Skills and Commands
+  pills use the same query key, so the two badges cost one scan.
 - **`button.id` must match `/^[a-z][a-z0-9-]*$/`**, which is stricter than the RPC name pattern —
   no dots. Registering the same id twice for one agent throws `Duplicate plugin button`, which is
-  the other reason `addPill` returns early rather than re-registering.
+  the other reason `addPills` returns early rather than re-registering. It registers and removes
+  an agent's pills as one set, so the agent-following code never counts pills.
 - **On Paseo 0.9, `agents.subscribe()` requests nothing.** It only adds a local listener to
   observations this API instance opened with `agents.list({ subscribe: {} })`; a bare
   `subscribe()` plus a one-shot `list()` seed misses every agent created afterwards. The pill
