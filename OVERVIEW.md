@@ -11,7 +11,7 @@ Its plugin id is `paseo-skills`, so it can be installed alongside the original S
 
 Press the **Skills** or **Commands** pill above an agent's composer; its badge shows how many entries it lists. The popover lets you search, collapse or reorder type sections, open an entry, add arguments and press **Invoke**. **Open tab** opens the same list as a full workspace tab, which also shows a skill's path and its whole `SKILL.md`. Both tabs are also available from the Command Center.
 
-It works with every provider. For Claude, Codex and Hermes agents it scans skill directories on the daemon host, which gives each skill a type, a path and a rendered body. For other providers it lists what the running session reports.
+It works with every provider. For Claude, Codex, Hermes and Antigravity agents it scans skill directories on the daemon host, which gives each skill a type, a path and a rendered body. For other providers it lists what the running session reports.
 
 ## Setup
 
@@ -19,7 +19,7 @@ Requires Paseo 0.18.1 or newer on the daemon and the app. No accounts or tokens 
 
 ## Data access
 
-- Reads `SKILL.md` files on the daemon host: project, repository and personal skill directories for Claude (including installed Claude plugins), Codex and Hermes, plus the system Codex skills directory.
+- Reads `SKILL.md` files on the daemon host: project, repository and personal skill directories for Claude (including installed Claude plugins), Codex, Hermes and Antigravity, plus the system Codex skills directory.
 - Asks the live agent session for the skills and commands it reports.
 - Invoking sends `/<name> <arguments>` to the agent as an ordinary message, which reaches the agent's provider like any other prompt. The plugin does not run skills itself, write files, store data or make network requests of its own.
 

@@ -717,8 +717,8 @@ export function CatalogBrowser({
           Skills list renders that and says where it came from. */}
       {catalog.id === "skills" && !query.data.scanned ? (
         <Text style={styles.note}>
-          Skill files are only scanned for Claude, Codex, and Hermes. Everything below is what the{" "}
-          {query.data.provider} session reported.
+          Skill files are only scanned for Claude, Codex, Hermes, and Antigravity. Everything below
+          is what the {query.data.provider} session reported.
         </Text>
       ) : null}
       {reportedError ? <Text style={styles.reportedError}>{reportedError}</Text> : null}

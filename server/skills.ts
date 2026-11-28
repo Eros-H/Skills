@@ -4,6 +4,7 @@ import path from "node:path";
 
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 
+import { resolveAntigravitySkills } from "./resolve/antigravity";
 import { parseFrontmatter } from "./resolve/frontmatter";
 import { resolveClaudeSkills } from "./resolve/claude";
 import { resolveCodexSkills } from "./resolve/codex";
@@ -19,6 +20,8 @@ export interface SkillRoots {
   adminSkillsDir: string;
   /** `$HERMES_HOME` or `~/.hermes`. */
   hermesHome: string;
+  /** `~/.gemini`, whose `config/skills` holds personal Antigravity skills. */
+  geminiHome: string;
 }
 
 /**
@@ -34,6 +37,7 @@ export function defaultSkillRoots(env: NodeJS.ProcessEnv = process.env): SkillRo
     agentsHome: path.join(home, ".agents"),
     adminSkillsDir: path.join(path.sep, "etc", "codex", "skills"),
     hermesHome: env.HERMES_HOME ?? path.join(home, ".hermes"),
+    geminiHome: path.join(home, ".gemini"),
   };
 }
 
@@ -111,15 +115,28 @@ async function resolveForAgent(agent: ResolvedAgent, roots: SkillRoots): Promise
   if (agent.provider === "hermes") {
     return resolveHermesSkills({ hermesHome: roots.hermesHome });
   }
+  if (agent.provider === "antigravity") {
+    return resolveAntigravitySkills({
+      cwd: agent.cwd,
+      geminiHome: roots.geminiHome,
+      agentsHome: roots.agentsHome,
+    });
+  }
   return [];
 }
 
 /**
- * Claude, Codex, and Hermes have documented skill directories to walk. Every
- * other provider still reaches the panel through what its session reports.
+ * Claude, Codex, Hermes, and Antigravity have documented skill directories to
+ * walk. Every other provider still reaches the panel through what its session
+ * reports.
  */
 function scansSkillFiles(provider: string): boolean {
-  return provider === "claude" || provider === "codex" || provider === "hermes";
+  return (
+    provider === "claude" ||
+    provider === "codex" ||
+    provider === "hermes" ||
+    provider === "antigravity"
+  );
 }
 
 export function createListSkillsHandler(roots: SkillRoots = defaultSkillRoots()) {
