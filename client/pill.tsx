@@ -26,8 +26,13 @@ import { catalogEntries } from "../shared/catalog";
  *
  * The count is the number of rows the pill's own list holds — what the badge
  * promises. The label is deliberately the bare title until the query answers:
- * a pill that reads `Skills 0` for a second on every mount is worse than one
- * that reads `Skills` and then gains a number.
+ * a pill that reads `0` for a second on every mount is worse than one that
+ * reads `Skills` and then turns into its number.
+ *
+ * Once known, the count replaces the title rather than following it. The host
+ * caps a composer pill at 160 points, which `Commands` plus two digits already
+ * overflows, and the ellipsis it draws then eats the number. The title stays
+ * the pill's tooltip and accessible name, and the icon tells the two apart.
  */
 function createPillIcon(
   catalog: Catalog,
@@ -39,7 +44,7 @@ function createPillIcon(
     const label = useMemo(
       () =>
         query.data
-          ? `${catalog.title} ${catalogEntries(query.data, catalog.id).length}`
+          ? String(catalogEntries(query.data, catalog.id).length)
           : catalog.title,
       [query.data],
     );
