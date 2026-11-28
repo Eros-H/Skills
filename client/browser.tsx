@@ -423,7 +423,6 @@ function listStyles(theme: Theme, padding: number) {
       fontFamily: MONO,
     },
     description: { color: colors.foregroundMuted, fontSize: 13, marginTop: 2 },
-    note: { color: colors.foregroundMuted, fontSize: 12, marginBottom: 8 },
     message: { color: colors.foregroundMuted, marginTop: padding },
     error: { color: colors.statusDanger },
     reportedError: { color: colors.statusDanger, fontSize: 13, marginBottom: 8 },
@@ -712,15 +711,6 @@ export function CatalogBrowser({
           autoCapitalize="none"
         />
       </View>
-      {/* Every provider reaches this screen. A provider whose skill directories
-          nobody has documented still reports what its session loaded, so the
-          Skills list renders that and says where it came from. */}
-      {catalog.id === "skills" && !query.data.scanned ? (
-        <Text style={styles.note}>
-          Skill files are only scanned for Claude, Codex, and Hermes. Everything below is what the{" "}
-          {query.data.provider} session reported.
-        </Text>
-      ) : null}
       {reportedError ? <Text style={styles.reportedError}>{reportedError}</Text> : null}
       {sections.length === 0 && reportedError == null ? (
         <Text style={styles.message}>
