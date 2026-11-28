@@ -1,7 +1,8 @@
 # Skills
 
-A [Paseo](https://paseo.sh) plugin that lists the agent skills available to an agent session, shows
-where each one comes from, renders its `SKILL.md`, and invokes it.
+A [Paseo](https://paseo.sh) plugin that lists the agent skills and the session commands available
+to an agent session, shows where each one comes from, renders a skill's `SKILL.md`, and invokes
+either.
 
 Fork of the [`skills` plugin](https://github.com/gpambrozio/paseo-plugins/tree/main/skills) from
 gpambrozio/paseo-plugins, under the MIT license; the original copyright is retained in
@@ -37,6 +38,12 @@ a popover over the composer with the agent's skills: pick one to read it and inv
 arguments, or press **Open tab** at its top right for the full Skills panel. The Command Center
 reaches the same panel: focus a workspace tab holding an agent, press ⌘K, and pick **Skills**.
 
+The **Commands** pill beside it does the same for the session commands the agent reports — `/clear`,
+`/compact` and the like — with its own popover, tab, and Command Center item.
+
+Every row carries its type: Built-in, Project, Repository, Personal, Admin, or Plugin. The button
+beside the search field filters the list to one of the types it holds.
+
 ## Development
 
 ```bash
@@ -56,6 +63,7 @@ A failed reload stays failed; Paseo does not restore the previous code.
 | `index.client.tsx`                  | Client wiring: the panel, the Command Center item, the pills. |
 | `index.server.ts`                   | Server wiring: the two RPC handlers.                        |
 | `shared/skills.ts`                  | zod RPC contracts, imported by both runtimes.               |
+| `shared/catalog.ts`                 | Which entries are Skills and which Commands; row types, counts, filtering. |
 | `server/skills.ts`                  | RPC handlers; resolves the agent, dispatches by provider.   |
 | `server/resolve/claude.ts`          | Claude project, repository, personal, and plugin skills.    |
 | `server/resolve/codex.ts`           | Codex project, repository, personal, and admin skills.      |
@@ -64,11 +72,13 @@ A failed reload stays failed; Paseo does not restore the previous code.
 | `server/resolve/skill-entry.ts`     | Entry types, skill id construction, first-wins dedupe.      |
 | `server/resolve/frontmatter.ts`     | `SKILL.md` frontmatter parsing.                             |
 | `server/resolve/reported.ts`        | Splits session-reported entries discovery did not find.     |
-| `client/browser.tsx`                | List, search, detail, invoke — drawn by the panel and the popover. |
-| `client/panel.tsx`                  | The panel: the browser as a whole tab.                      |
-| `client/popover.tsx`                | The pill's popover: the browser, plus a button to the panel. |
-| `client/pill.tsx`                   | The composer pill and the registration loop that owns it.   |
-| `client/skills-query.tsx`           | The `skills.list` query the panel and the pill share.       |
+| `client/catalogs.ts`                | What tells Skills and Commands apart: list, title, icon, nouns. |
+| `client/browser.tsx`                | List, search, type filter, detail, invoke — drawn by every panel and popover. |
+| `client/source-type.tsx`            | The row's type pill, and the type filter's button and menu. |
+| `client/panel.tsx`                  | A catalog's panel: the browser as a whole tab.              |
+| `client/popover.tsx`                | A pill's popover: the browser, plus a button to its panel.  |
+| `client/pill.tsx`                   | The composer pills and the registration loop that owns them. |
+| `client/skills-query.tsx`           | The `skills.list` query every panel, popover and pill shares. |
 
 `docs/design.md` records why it is shaped this way. Read it before changing discovery.
 

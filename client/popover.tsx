@@ -3,28 +3,31 @@ import { Icon } from "@getpaseo/plugin/client/react-native";
 import { useCallback, useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { SkillBrowser } from "./browser";
+import { CatalogBrowser } from "./browser";
+import type { Catalog } from "./catalogs";
 
-/** Which Skills tab the popover's open button leads to: the pill's own agent's. */
-export type SkillsTabTarget = { workspaceId: string; agentId: string };
+/** Which agent's tab the popover's open button leads to: the pill's own. */
+export type TabTarget = { workspaceId: string; agentId: string };
 
 // The host pads the popover itself, so this is only the spacing between rows.
 const PADDING = 12;
 
 /**
- * The composer pill's popover: the Skills tab's own browser, drawn inside the
- * surface Paseo anchors to the pill, under a header whose button opens the tab.
+ * A composer pill's popover: its catalog's own browser, drawn inside the surface
+ * Paseo anchors to the pill, under a header whose button opens that catalog's
+ * tab.
  *
  * Content props carry no `openPanel` — only the client context has it — so the
- * pill hands in the one call the header needs. Built once per client entry, not
- * per pill: the target arrives in the props.
+ * pill hands in the one call the header needs. Built once per catalog per client
+ * entry, not per pill: the target arrives in the props.
  */
-export function createSkillsPopover(openTab: (target: SkillsTabTarget) => void) {
-  return function SkillsPopover(props: PluginButtonContentProps) {
+export function createCatalogPopover(catalog: Catalog, openTab: (target: TabTarget) => void) {
+  return function CatalogPopover(props: PluginButtonContentProps) {
     // The union also covers header buttons; a composer pill is always an agent's.
     if (props.context !== "agent") return null;
     return (
-      <SkillsPopoverBody
+      <CatalogPopoverBody
+        catalog={catalog}
         theme={props.theme}
         compact={props.layout.compact}
         target={{ workspaceId: props.workspaceId, agentId: props.agentId }}
@@ -35,18 +38,20 @@ export function createSkillsPopover(openTab: (target: SkillsTabTarget) => void) 
   };
 }
 
-function SkillsPopoverBody({
+function CatalogPopoverBody({
+  catalog,
   theme,
   compact,
   target,
   close,
   openTab,
 }: {
+  catalog: Catalog;
   theme: PluginHostProps["theme"];
   compact: boolean;
-  target: SkillsTabTarget;
+  target: TabTarget;
   close: () => void;
-  openTab: (target: SkillsTabTarget) => void;
+  openTab: (target: TabTarget) => void;
 }) {
   const { workspaceId, agentId } = target;
   const styles = useMemo(
@@ -78,10 +83,10 @@ function SkillsPopoverBody({
     <View>
       <View style={styles.header}>
         {/* A compact layout presents this as a sheet the host already titles. */}
-        {compact ? null : <Text style={styles.title}>Skills</Text>}
+        {compact ? null : <Text style={styles.title}>{catalog.title}</Text>}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Open the Skills tab"
+          accessibilityLabel={`Open the ${catalog.title} tab`}
           hitSlop={8}
           style={styles.open}
           onPress={handleOpenTab}
@@ -92,11 +97,12 @@ function SkillsPopoverBody({
       </View>
       {/* The composer under this popover is already the agent's, so a successful
           invoke only has to get out of the way of the turn it started. */}
-      <SkillBrowser
+      <CatalogBrowser
         theme={theme}
         frame="popover"
         padding={PADDING}
         agentId={agentId}
+        catalog={catalog}
         onInvoked={close}
       />
     </View>

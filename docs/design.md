@@ -36,17 +36,17 @@ leaving Paseo and finding the file by hand.
 **Built-in and bundled skills carry no detail.** Filesystem discovery only sees skills that live in
 a scannable directory. Skills bundled inside the agent binary have no `SKILL.md` to find — Claude
 compiles them into a single ~320 MB Mach-O executable, so there is nothing on disk to scan, and
-Codex's SYSTEM scope is documented as "bundled with Codex" with no local path. The `Built-in skills`
-and `Built-in commands` sections list them by asking the session itself, but a reported entry has
+Codex's SYSTEM scope is documented as "bundled with Codex" with no local path. The `Built-in` rows of
+Skills and the Commands list show them by asking the session itself, but a reported entry has
 only a name, a description, and an argument hint: no path, no body, and therefore no detail screen.
 
-**`kind` is the provider's guess, and on Claude it is wrong more often than not.** The two sections
+**`kind` is the provider's guess, and on Claude it is wrong more often than not.** The two lists
 split on the `kind` the provider assigns. Claude assigns it from a hardcoded denylist of ten
 root-only commands — `clear`, `compact`, `context`, `debug`, `extra-usage`, `heapdump`, `init`,
 `loop`, `schedule`, `usage` — and calls everything else a skill. Measured against a real session:
-45 entries land in `Built-in skills`, of which roughly 27 are session controls (`autocompact`,
+45 entries land in Skills as `Built-in`, of which roughly 27 are session controls (`autocompact`,
 `config`, `doctor`, `effort`, `fast`, `model`, `rename`, `rewind`, `mcp`, `recap`, and more), not
-skills. The `Built-in commands` section therefore holds only that ten-name denylist.
+skills. The Commands list therefore holds only that ten-name denylist.
 
 Nothing available to the plugin can improve on this. The classification is Paseo's own — the
 composer uses the same `kind` for `/` autocomplete — so the panel at least agrees with the composer.
@@ -356,16 +356,21 @@ too — and the name invited exactly that reading.
 
 ## The panel
 
-One component, two states, held in local state. No router involvement.
+One component, two states, held in local state. No router involvement. It is drawn for two lists,
+Skills and Commands, each with its own tab, composer pill and popover; `shared/catalog.ts` decides
+what each one holds.
 
-**List.** A search field filtering on name and description. Rows grouped under source headers —
-`Project`, `Personal`, one per plugin, `Codex home`. Each row is a name and a one-line description.
+**List.** A search field filtering on name and description, with a button beside it that opens a
+type filter: everything, or one of the types the list actually holds, each with its count. The rows
+are one flat list ordered by type and then by name, and each carries its type beside its name —
+`Built-in`, `Project`, `Repository`, `Personal`, `Admin` or `Plugin`.
 
-Two final groups, `Built-in skills` and `Built-in commands`, list what the session said it loaded,
-minus every name discovery already found, split on the provider's `kind`. A group with no entries is
-omitted; a reported `error` renders under its own heading rather than leaving a silent gap.
+`Built-in` is what the session said it loaded, minus every name discovery already found. The
+provider's `kind` splits those entries: the ones it calls commands are the Commands list, and the
+rest join the discovered skills in Skills. A reported `error` renders above the rows rather than
+leaving a silent gap.
 
-Their rows open a reduced detail screen. There is no `skills.read` call behind it — no path, no body
+Built-in rows open a reduced detail screen. There is no `skills.read` call behind it — no path, no body
 — but the description renders in full rather than clipped to the list's two lines, and the Invoke
 button works, because a reported entry is by definition a command the session accepts. Both detail
 screens share one `useInvoke` hook, so the re-entrancy guard that stops a double tap sending twice
