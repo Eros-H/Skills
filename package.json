@@ -1,13 +1,13 @@
 {
-  "name": "@gpambrozio/paseo-skills",
+  "name": "paseo-skills",
+  "private": true,
   "version": "0.4.0",
   "description": "Paseo plugin: lists the skills an agent can use, shows where each comes from, renders its SKILL.md, and invokes it",
   "license": "MIT",
-  "homepage": "https://github.com/gpambrozio/paseo-plugins/tree/main/skills",
+  "homepage": "https://github.com/Eros-H/Skills",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gpambrozio/paseo-plugins.git",
-    "directory": "skills"
+    "url": "git+https://github.com/Eros-H/Skills.git"
   },
   "type": "module",
   "files": [
@@ -20,10 +20,6 @@
     "CHANGELOG.md",
     "!**/*.test.ts"
   ],
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org"
-  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"

@@ -1,7 +1,11 @@
-# paseo-skills
+# Skills
 
-A Paseo plugin that lists the agent skills available to an agent session, shows where each one
-comes from, renders its `SKILL.md`, and invokes it.
+A [Paseo](https://paseo.sh) plugin that lists the agent skills available to an agent session, shows
+where each one comes from, renders its `SKILL.md`, and invokes it.
+
+Fork of the [`skills` plugin](https://github.com/gpambrozio/paseo-plugins/tree/main/skills) from
+gpambrozio/paseo-plugins, under the MIT license; the original copyright is retained in
+[LICENSE](LICENSE).
 
 Works with every provider. Claude, Codex, and Hermes additionally get their skill files scanned
 off disk, which is what gives a skill a source, a path, and a rendered body; every other provider
@@ -9,43 +13,22 @@ shows what its running session reports.
 
 ## Install
 
-Requires the [Paseo](https://paseo.sh) CLI and a running daemon, both **0.9.0 or newer** — as well
-as the app you view the panel in, which checks the version itself.
+Requires the Paseo CLI, daemon, and app **0.11.0 or newer**. The daemon needs
+`"pluginsEnabled": true` in its `config.json`.
 
 ```bash
-paseo plugin install npm:@gpambrozio/paseo-skills
+paseo plugin add git:https://github.com/Eros-H/Skills.git
 ```
 
-That is the shortest route on **Paseo 0.9 or newer**, which installs plugins straight from npm; add
-`@<version>` to pin one. On 0.8, install the last release that supported it from this repository instead:
+Or from a local checkout on the daemon host:
 
 ```bash
-paseo plugin add gpambrozio/paseo-plugins --path skills
+paseo plugin add /path/to/paseo-skills
 ```
 
-This repository holds five plugins, hence `--path`. The daemon clones it under `$PASEO_HOME/plugins`
-and runs no package manager — the plugin is source only, and everything it imports at runtime the
-host provides. Pin a release with `--ref <tag>`; later, `paseo plugin status` and
-`paseo plugin update skills` follow the branch.
-
-To hack on it instead, install from a clone of your own:
-
-```bash
-git clone https://github.com/gpambrozio/paseo-plugins.git
-cd paseo-plugins/skills
-npm install
-npm run typecheck && npm test
-paseo plugin install "$PWD"
-```
-
-`install` records the directory, so keep that clone where it is — the daemon loads the plugin from
-that path every time it starts. `npm install` is for the typecheck and the tests; installing needs
-none of it.
-
-The daemon needs `"pluginsEnabled": true` in its `config.json`. Run `paseo reload` after changing
-it. Plugin code is trusted and unsandboxed: the server half reads the daemon machine's filesystem
-and the client half runs inside the Paseo app. Read the source before installing this or any other
-plugin.
+The plugin is source only, and everything it imports at runtime the host provides. Plugin code is
+trusted and unsandboxed: the server half reads the daemon machine's filesystem and the client half
+runs inside the Paseo app. Read the source before installing this or any other plugin.
 
 ## Use
 
@@ -54,21 +37,14 @@ a popover over the composer with the agent's skills: pick one to read it and inv
 arguments, or press **Open tab** at its top right for the full Skills panel. The Command Center
 reaches the same panel: focus a workspace tab holding an agent, press ⌘K, and pick **Skills**.
 
-## Demo
-
-
-
-https://github.com/user-attachments/assets/cbb0166e-d981-4367-a5b4-5b12d2e7c14c
-
-
-
-## Develop
+## Development
 
 ```bash
-npm test                     # vitest, resolvers only
+npm install
 npm run typecheck
-paseo plugin reload skills   # after any source change
-paseo plugin logs skills     # load errors and stderr
+npm test                           # vitest, resolvers only
+paseo plugin reload paseo-skills   # after any source change
+paseo plugin logs paseo-skills     # load errors and stderr
 ```
 
 A failed reload stays failed; Paseo does not restore the previous code.

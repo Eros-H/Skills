@@ -1,11 +1,23 @@
-# AGENTS.md
+status: canonical
+
+# Skills
+
+- Repo class: public (`https://github.com/Eros-H/Skills`).
+- Working branch: `main`.
+- Text language for commits, PRs, UI, and docs: English.
+- Author for commits: `Eros-H <ehrodm@gmail.com>`; no co-author line.
+- Keep runtime boundaries strict per Paseo's plugin compiler:
+  - `client/` and `index.client.tsx`: app only (no `node:*` or `server/` imports).
+  - `server/` and `index.server.ts`: daemon Node runtime only (no `client/` or React imports).
+  - `shared/`: zod contracts and pure helpers only.
+- Verify changes with `npm run typecheck && npm test` before committing or reloading the installed plugin.
+- **Upstream pulls**: this repo is the `skills/` subtree of `gpambrozio/paseo-plugins` (remote
+  `upstream`). Pull with
+  `git fetch upstream main && git checkout --detach upstream/main && git subtree split --prefix=skills HEAD -b upstream-skills && git checkout <branch> && git merge upstream-skills`.
+  The split is deterministic, so already-merged history re-splits to the same SHAs.
 
 A Paseo plugin that lists the agent skills available to an agent session, shows where each one
 comes from, renders its `SKILL.md`, and invokes it.
-
-The repo root `AGENTS.md` covers what every plugin here shares: the per-folder npm layout, the
-typecheck/test/reload loop, the client/server bundle split, and the constraints nothing catches at
-compile time. This file covers only what is specific to `skills`.
 
 Discovery reads the filesystem, and that is why the design looks the way it does: two of the three
 goals — source and rendered body — need the `SKILL.md` itself, which the live session cannot supply.
@@ -30,11 +42,32 @@ argue for, not a step to take.
 Read `docs/design.md` before changing discovery. Its Limitations section is load-bearing — three
 entries there exist because a reviewer proved the code was wrong about the real world.
 
+## Shared plugin constraints
+
+Nothing catches these at compile time:
+
+- **Colour comes from `theme.colors`, never a literal.** The tokens are `surface0`, `surface1`,
+  `surface2`, `foreground`, `foregroundMuted`, `border`, `accent`, `accentForeground`,
+  `statusSuccess`, `statusWarning`, `statusDanger`. Any other name renders as undefined at runtime.
+- **`icon` and `<Icon name>` take a Lucide component name**, resolved by the host's own
+  `lucide-react-native`. An unknown name load-fails the contribution when it registers; a host
+  `<Icon name>` with an unknown name draws nothing.
+- **No closure inside a `for (let|const … of …)` body in `client/` or `shared/`.** Hermes's eval
+  compiler does not give each iteration its own binding, so on iOS/Android the closure sees the
+  loop's final value. Use `.map` when a callback must capture the element.
+- **Relative imports are extensionless** — `./frontmatter`, not `./frontmatter.js`.
+- **`server/sdk-types.ts` is the guard that the SDK types resolved.** Nothing reachable imports it,
+  which is why it may import `@getpaseo/client`; don't delete it.
+- **Pin `@getpaseo/plugin`, `@getpaseo/client`, and `@getpaseo/protocol` exactly and together**
+  (`npm install @getpaseo/plugin@<v> @getpaseo/client@<v> @getpaseo/protocol@<v>`); re-pin only
+  when the plugin needs a newer API, and never to a prerelease.
+- **Never restart the daemon** — it manages the user's running agents.
+- **A failed reload stays failed.** Paseo does not restore the previous code.
+
 ## Gotchas
 
-- **The plugin id is `skills`, not `paseo-skills`.** `paseo plugin init` took it from the directory
-  basename, and the folder was renamed when this moved into `paseo-plugins`. Every CLI command uses
-  `skills`.
+- **The plugin id is `paseo-skills`**, deliberately different from upstream's `skills` so both
+  can be installed side by side; every CLI command uses `paseo-skills`.
 - **Codex scans `.agents/skills`, not `.codex/skills`.** Its documented search path is
   `<dir>/.agents/skills` for every dir from cwd to the repo root, then `~/.agents/skills`, then
   `/etc/codex/skills`. `.codex/skills` is read one rank lower only because older Codex builds read
@@ -52,7 +85,7 @@ entries there exist because a reviewer proved the code was wrong about the real 
   Block scalar content is literal YAML, quotes included; stripping them corrupts real skills.
 - **`agent.commands()` is detected structurally, not trusted from the types.** The `paseo` object
   comes from the daemon's bundled client, not this folder's `node_modules`, so what the types
-  declare and what the object has are two different questions. `requirements.paseo: ">=0.9.0"` now
+  declare and what the object has are two different questions. `requirements.paseo: ">=0.11.0"` now
   guarantees a daemon well past the `0.7.0-beta.2` that added the method, so `supportsCommands()` in
   `server/resolve/reported.ts` is belt and braces rather than load-bearing — but it costs one
   `typeof` and it documents that the boundary is a runtime one. Keep it.
