@@ -87,11 +87,11 @@ Nothing catches these at compile time:
   **Open tab** land on the tab of the pill it was pressed in. The browser, the popover, the panel
   and the pill registration all take a catalog; a change to one list that is not a `Catalog` field
   is a change to both.
-- **What goes in which list, and how it is typed, ordered, counted and filtered, is
-  `shared/catalog.ts`** — pure, and the only place those rules live. The browser's rows, the
-  filter's counts and the pill's badge all read it, so the badge always equals the number of rows
-  its own list holds. Commands are the session-reported entries the provider classified as
-  commands; Skills are everything else.
+- **What goes in which list, and how it is typed, ordered, grouped and searched, is
+  `shared/catalog.ts`** — pure, and the only place those rules live. The browser's sections and the
+  pill's badge all read it, so the badge always equals the number of rows its own list holds.
+  Commands are the session-reported entries the provider classified as commands; Skills are
+  everything else.
 - **Claude plugin scoping keys on `projectPath`, not on `scope`.** Real manifests carry
   `scope: "local"` entries that are per-project. An entry with a `projectPath` applies only inside
   it; one without applies everywhere.
@@ -107,25 +107,22 @@ Nothing catches these at compile time:
   only; each panel is reachable because its Command Center item and its pill's popover (its **Open
   tab** button) both call `openPanel`. Remove both and the panel exists but cannot be opened.
 - **The panel and the pill's popover are one browser.** `client/browser.tsx` owns the list, the
-  search, the type filter, both detail screens and the invoke; the panel and the popover only frame
-  it and say what happens after a send — the panel moves to the agent's tab, the popover calls
-  `close()`. The popover is a host surface that already scrolls and pads, so `frame="popover"`
-  draws a plain `View`; a `ScrollView` inside it would fight the host's for the gesture. Its size
-  is the host's: 280–420 wide and at most 440 tall, hardcoded in the app, with no size field in the button
-  descriptor to raise it. The popover's skill detail also leaves out the path and **Copy path**,
-  which only the tab shows.
+  search, the draggable collapsible type sections, both detail screens and the invoke; the panel
+  and the popover only frame it and say what happens after a send — the panel moves to the agent's
+  tab, the popover calls `close()`. The popover is a host surface that already scrolls and pads, so
+  `frame="popover"` draws a plain `View`; a `ScrollView` inside it would fight the host's for the
+  gesture. Its size is the host's: 280–420 wide and at most 440 tall, hardcoded in the app, with no
+  size field in the button descriptor to raise it. The popover's skill detail also leaves out the
+  path and **Copy path**, which only the tab shows.
 - **The popover's pages share the host's one scroll offset**, and no plugin API moves it. A detail
   opened from far down the list would keep the list's offset and open with its back link and
   Invoke out of view, so `detailLines` caps the popover's detail (description and `SKILL.md`
   excerpt) to fit inside the 440-point surface: with nothing left to scroll, the offset falls back
   to the top. Anything added to that detail has to keep it under that height.
-- **The type filter's menu is drawn in the flow, not floated.** It sits under the search row and
-  pushes the list down. The popover clips what leaves it and is only as tall as its content, so a
-  floating menu over a two-row list would lose its lower options.
-- **A row's type pill is as tall as the name's line.** `TITLE_LINE_HEIGHT` in `client/browser.tsx`
-  is both the name's `lineHeight` and the pill's `height`. The argument hint nested in the name
-  uses a smaller line height on purpose: a second font on the same baseline otherwise stretches
-  the line past the pill.
+- **A section header's type pill shares the row name's line height.** `TITLE_LINE_HEIGHT` in
+  `client/browser.tsx` is both the name's `lineHeight` and the pill's `height`. The argument hint
+  nested in the name uses a smaller line height on purpose: a second font on the same baseline
+  otherwise stretches the line.
 - **A send outlives the screen that started it.** The user can go back, pick another skill, or
   close and reopen the popover before `send` answers, and the popover's `close()` is not scoped to
   one opening. `sendInvocation` (`client/invoke.ts`) reports success only while the detail that

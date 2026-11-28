@@ -1,28 +1,24 @@
 import { type PluginHostProps, useAgent, usePaseo, useRpc } from "@getpaseo/plugin/client";
-import { copyText, useToast } from "@getpaseo/plugin/client/react-native";
+import { copyText, Icon, useToast } from "@getpaseo/plugin/client/react-native";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
+import { useBrowserPrefs } from "./browser-prefs";
 import type { Catalog } from "./catalogs";
+import { Field, PrimaryButton, QuietButton } from "./controls";
+import { type SectionSortable, useSectionSortable } from "./drag-reorder";
 import { invocationText, sendInvocation } from "./invoke";
 import { useSkillsQuery } from "./skills-query";
-import { TypeFilterButton, TypeFilterMenu, TypePill } from "./source-type";
+import { TYPE_LABELS, TypePill } from "./source-type";
 import {
-  activeType,
   catalogEntries,
-  countByType,
-  filterEntries,
+  groupByType,
+  reorderTypes,
+  searchEntries,
   type CatalogEntry,
   type CatalogType,
+  type TypeSection,
 } from "../shared/catalog";
 import { readSkill } from "../shared/skills";
 
@@ -32,9 +28,12 @@ type Theme = PluginHostProps["theme"];
 // to the default proportional font.
 const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
 
-// The name's line box, stated rather than left to the font, because the type
-// pill beside it takes the same number as its height.
+// A row's name line and a section header's pill share this height.
 const TITLE_LINE_HEIGHT = 20;
+
+// The space between type sections, which a neighbour also slides across while
+// one is dragged.
+const SECTION_GAP = 6;
 
 /**
  * Where the browser is drawn. The panel is a whole tab, so it scrolls and
@@ -89,30 +88,25 @@ function Frame({
 
 function detailStyles(theme: Theme, padding: number) {
   return {
-    back: { color: theme.colors.accent, marginBottom: padding },
-    name: { color: theme.colors.foreground, fontSize: 18, marginBottom: 4 },
+    back: { marginBottom: padding },
+    name: {
+      color: theme.colors.foreground,
+      fontSize: 18,
+      fontWeight: "600" as const,
+      marginBottom: 4,
+    },
     description: { color: theme.colors.foregroundMuted, marginBottom: padding },
     path: { color: theme.colors.foregroundMuted, fontSize: 12, fontFamily: MONO },
-    copy: { color: theme.colors.accent, marginTop: 4, marginBottom: padding },
-    argsInput: {
-      color: theme.colors.foreground,
-      borderWidth: 1,
-      borderColor: theme.colors.foregroundMuted,
-      borderRadius: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      marginBottom: 8,
-    },
-    invoke: {
-      backgroundColor: theme.colors.accent,
-      borderRadius: 8,
-      paddingVertical: 10,
+    copy: { marginTop: 8, marginBottom: padding },
+    invokeRow: {
+      flexDirection: "row" as const,
       alignItems: "center" as const,
+      gap: 8,
       marginBottom: padding,
     },
-    invokeLabel: { color: theme.colors.accentForeground, fontSize: 15 },
     body: { color: theme.colors.foreground, fontFamily: MONO, fontSize: 12 },
     error: { color: theme.colors.statusDanger, marginBottom: padding },
+    invokeError: { color: theme.colors.statusDanger, marginTop: -4, marginBottom: padding },
     notInvocable: { color: theme.colors.foregroundMuted, marginBottom: padding },
   };
 }
@@ -167,7 +161,10 @@ function useInvoke(agentId: string, onInvoked: () => void) {
   return { args, setArgs, invoke, invokeError, isInvoking };
 }
 
-/** The arguments field, error line, and Invoke button, shared by both detail screens. */
+/**
+ * The arguments field and Invoke button on one line, and the error under them,
+ * shared by both detail screens. Return in the field invokes too.
+ */
 function InvokeControls({
   styles,
   theme,
@@ -181,23 +178,45 @@ function InvokeControls({
 }) {
   return (
     <>
-      <TextInput
-        style={styles.argsInput}
-        value={controls.args}
-        onChangeText={controls.setArgs}
-        placeholder="Arguments (optional)"
-        placeholderTextColor={theme.colors.foregroundMuted}
-        autoCorrect={false}
-      />
-      {controls.invokeError ? <Text style={styles.error}>{controls.invokeError}</Text> : null}
-      <Pressable
-        style={styles.invoke}
-        disabled={controls.isInvoking}
-        onPress={() => void controls.invoke(name)}
-      >
-        <Text style={styles.invokeLabel}>{controls.isInvoking ? "Sending…" : "Invoke"}</Text>
-      </Pressable>
+      <View style={styles.invokeRow}>
+        <Field
+          theme={theme}
+          value={controls.args}
+          onChangeText={controls.setArgs}
+          onSubmitEditing={() => void controls.invoke(name)}
+          placeholder="Arguments (optional)"
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+        <PrimaryButton
+          theme={theme}
+          icon="Play"
+          label={controls.isInvoking ? "Sending…" : "Invoke"}
+          disabled={controls.isInvoking}
+          onPress={() => void controls.invoke(name)}
+        />
+      </View>
+      {controls.invokeError ? <Text style={styles.invokeError}>{controls.invokeError}</Text> : null}
     </>
+  );
+}
+
+/** The detail screens' way back to the list they were opened from. */
+function BackButton({
+  theme,
+  styles,
+  label,
+  onBack,
+}: {
+  theme: Theme;
+  styles: DetailStyles;
+  label: string;
+  onBack: () => void;
+}) {
+  return (
+    <View style={styles.back}>
+      <QuietButton theme={theme} icon="ChevronLeft" label={label} onPress={onBack} />
+    </View>
   );
 }
 
@@ -237,9 +256,7 @@ function SkillDetail({
 
   return (
     <Frame frame={frame} theme={theme} padding={padding}>
-      <Pressable onPress={onBack}>
-        <Text style={styles.back}>{backLabel}</Text>
-      </Pressable>
+      <BackButton theme={theme} styles={styles} label={backLabel} onBack={onBack} />
       {query.isPending ? (
         <ActivityIndicator color={theme.colors.foregroundMuted} />
       ) : query.isError ? (
@@ -256,19 +273,22 @@ function SkillDetail({
               <Text style={styles.path} selectable>
                 {query.data.path}
               </Text>
-              <Pressable
-                onPress={() => {
-                  // The path is `selectable` above, so a platform that denies
-                  // programmatic copying still leaves long-press and OS Copy.
-                  const path = query.data.path;
-                  void copyText(path).then(
-                    () => toast.show("Path copied", { variant: "success" }),
-                    () => toast.error("Could not copy. Select the path and use Copy."),
-                  );
-                }}
-              >
-                <Text style={styles.copy}>Copy path</Text>
-              </Pressable>
+              <View style={styles.copy}>
+                <QuietButton
+                  theme={theme}
+                  icon="Copy"
+                  label="Copy path"
+                  onPress={() => {
+                    // The path is `selectable` above, so a platform that denies
+                    // programmatic copying still leaves long-press and OS Copy.
+                    const path = query.data.path;
+                    void copyText(path).then(
+                      () => toast.show("Path copied", { variant: "success" }),
+                      () => toast.error("Could not copy. Select the path and use Copy."),
+                    );
+                  }}
+                />
+              </View>
             </>
           ) : null}
           {userInvocable ? (
@@ -327,9 +347,7 @@ function ReportedDetail({
 
   return (
     <Frame frame={frame} theme={theme} padding={padding}>
-      <Pressable onPress={onBack}>
-        <Text style={styles.back}>{backLabel}</Text>
-      </Pressable>
+      <BackButton theme={theme} styles={styles} label={backLabel} onBack={onBack} />
       <Text style={styles.name}>{entry.name}</Text>
       {argumentHint ? <Text style={styles.path}>{argumentHint}</Text> : null}
       <Text
@@ -352,58 +370,201 @@ const REPORTED_SKILL_NOTE =
   "The agent reported this itself. It has no SKILL.md on disk, so there is nothing further to show.";
 
 function listStyles(theme: Theme, padding: number) {
+  const { colors } = theme;
   return {
-    searchRow: {
+    search: { flexDirection: "row" as const, marginBottom: 10 },
+    sections: { gap: SECTION_GAP },
+    section: { gap: 4 },
+    header: {
       flexDirection: "row" as const,
       alignItems: "center" as const,
       gap: 8,
-      marginBottom: 8,
-    },
-    search: {
-      flex: 1,
-      // A web input has an intrinsic width that would otherwise push the button out.
-      minWidth: 0,
-      color: theme.colors.foreground,
-      backgroundColor: theme.colors.surface0,
-      borderWidth: 1,
-      borderColor: theme.colors.foregroundMuted,
+      minHeight: 34,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
       borderRadius: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      userSelect: "none" as const,
     },
-    row: { paddingVertical: 10 },
-    titleLine: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8 },
+    dragging: {
+      shadowColor: "#000000",
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 8,
+    },
+    count: {
+      marginLeft: "auto" as const,
+      color: colors.foregroundMuted,
+      fontSize: 12,
+      fontVariant: ["tabular-nums" as const],
+    },
+    body: {
+      marginLeft: 12,
+      paddingLeft: 6,
+      borderLeftWidth: 1,
+      borderLeftColor: colors.border,
+      paddingBottom: 4,
+    },
+    row: { paddingVertical: 8, paddingHorizontal: 8, borderRadius: 6 },
     name: {
-      flexShrink: 1,
-      color: theme.colors.foreground,
-      fontSize: 15,
+      color: colors.foreground,
+      fontSize: 14,
       lineHeight: TITLE_LINE_HEIGHT,
     },
     // Nested in the name, so one ellipsis ends the line and the name is the
     // last thing it reaches. Its own line height stays under the name's: a
-    // second font on the same baseline sits a little off-centre, and at the
-    // full height it would stretch the line past the pill beside it.
+    // second font on the same baseline sits a little off-centre.
     hint: {
-      color: theme.colors.foregroundMuted,
+      color: colors.foregroundMuted,
       fontSize: 13,
       lineHeight: TITLE_LINE_HEIGHT - 4,
       fontFamily: MONO,
     },
-    description: { color: theme.colors.foregroundMuted, fontSize: 13, marginTop: 2 },
-    note: { color: theme.colors.foregroundMuted, fontSize: 12, marginTop: 4, marginBottom: 6 },
-    message: { color: theme.colors.foregroundMuted, marginTop: padding },
-    error: { color: theme.colors.statusDanger },
-    reportedError: {
-      color: theme.colors.statusDanger,
-      fontSize: 13,
-      marginTop: 4,
-      marginBottom: 6,
-    },
+    description: { color: colors.foregroundMuted, fontSize: 13, marginTop: 2 },
+    note: { color: colors.foregroundMuted, fontSize: 12, marginBottom: 8 },
+    message: { color: colors.foregroundMuted, marginTop: padding },
+    error: { color: colors.statusDanger },
+    reportedError: { color: colors.statusDanger, fontSize: 13, marginBottom: 8 },
   };
 }
 
+type ListStyles = ReturnType<typeof listStyles>;
+
+function EntryRow({
+  theme,
+  styles,
+  entry,
+  onPress,
+}: {
+  theme: Theme;
+  styles: ListStyles;
+  entry: CatalogEntry;
+  onPress: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        hovered || pressed ? { backgroundColor: theme.colors.surface1 } : null,
+      ]}
+    >
+      <Text style={styles.name} numberOfLines={1}>
+        {entry.name}
+        {entry.detail.kind === "reported" && entry.detail.argumentHint ? (
+          <Text style={styles.hint}> {entry.detail.argumentHint}</Text>
+        ) : null}
+      </Text>
+      <Text style={styles.description} numberOfLines={2}>
+        {entry.description}
+      </Text>
+    </Pressable>
+  );
+}
+
 /**
- * The list, the search, the type filter, both detail screens and the invoke —
+ * One type's section: a header to fold it and to drag it by, then its rows.
+ *
+ * The header is a raised, bordered bar with a chevron, titled with the type's
+ * coloured pill and entry count. While a search is typed every section is open,
+ * since a folded one would hide matches; the header then only drags.
+ */
+function TypeSectionView({
+  theme,
+  styles,
+  section,
+  index,
+  collapsed,
+  searching,
+  sortable,
+  onToggle,
+  onSelect,
+}: {
+  theme: Theme;
+  styles: ListStyles;
+  section: TypeSection;
+  index: number;
+  collapsed: boolean;
+  searching: boolean;
+  sortable: SectionSortable;
+  onToggle: () => void;
+  onSelect: (key: string) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const { colors } = theme;
+  const dragging = sortable.activeDrag !== null;
+  const draggingSelf = sortable.activeDrag?.id === section.type;
+  const open = searching || !collapsed;
+  // `onPointerDown` is a web prop react-native-web forwards to the DOM node.
+  const pointerProps =
+    Platform.OS === "web"
+      ? { onPointerDown: (event: unknown) => sortable.start(section.type, event) }
+      : null;
+
+  return (
+    <View
+      ref={(node) => sortable.register(section.type, node)}
+      style={[styles.section, sortable.styleFor(section.type, index)]}
+    >
+      <View
+        {...pointerProps}
+        onPointerEnter={() => {
+          if (!dragging) setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${TYPE_LABELS[section.type]}, ${section.entries.length}`}
+          accessibilityState={{ expanded: open }}
+          disabled={searching}
+          onPress={() => {
+            if (sortable.justDropped()) return;
+            onToggle();
+          }}
+          style={[
+            styles.header,
+            {
+              backgroundColor:
+                draggingSelf || (hovered && !dragging) ? colors.surface2 : colors.surface1,
+            },
+            draggingSelf ? styles.dragging : null,
+          ]}
+        >
+          <Icon
+            name={open ? "ChevronDown" : "ChevronRight"}
+            size={14}
+            color={hovered || draggingSelf ? colors.foreground : colors.foregroundMuted}
+          />
+          <TypePill theme={theme} type={section.type} height={TITLE_LINE_HEIGHT} />
+          <Text style={styles.count}>{section.entries.length}</Text>
+        </Pressable>
+      </View>
+      {open ? (
+        <View style={styles.body}>
+          {section.entries.map((entry) => (
+            <EntryRow
+              key={entry.key}
+              theme={theme}
+              styles={styles}
+              entry={entry}
+              onPress={() => onSelect(entry.key)}
+            />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The list, the search, the type sections, both detail screens and the invoke —
  * everything a tab shows, drawn by the tab and by the composer pill's popover
  * alike, and by Skills and Commands alike, so an entry run from any of the four
  * is sent the same way.
@@ -434,8 +595,7 @@ export function CatalogBrowser({
   const agentCwd = useAgent(agentId, (snapshot) => snapshot.cwd);
   const [search, setSearch] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [selectedType, setSelectedType] = useState<CatalogType | null>(null);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const prefs = useBrowserPrefs(catalog.id);
 
   const query = useSkillsQuery(agentId);
 
@@ -455,9 +615,22 @@ export function CatalogBrowser({
     () => (query.data ? catalogEntries(query.data, catalog.id) : []),
     [query.data, catalog.id],
   );
-  const counts = useMemo(() => countByType(entries), [entries]);
-  const type = activeType(counts, selectedType);
-  const visible = useMemo(() => filterEntries(entries, { type, search }), [entries, type, search]);
+  const sections = useMemo(
+    () => groupByType(searchEntries(entries, search), prefs.typeOrder),
+    [entries, search, prefs.typeOrder],
+  );
+  const visibleTypes = useMemo(() => sections.map((section) => section.type), [sections]);
+  const { typeOrder, setTypeOrder } = prefs;
+  const handleReorder = useCallback(
+    (moved: string, targetIndex: number) =>
+      setTypeOrder(reorderTypes(typeOrder, visibleTypes, moved as CatalogType, targetIndex)),
+    [typeOrder, visibleTypes, setTypeOrder],
+  );
+  const sortable = useSectionSortable({
+    ids: visibleTypes,
+    gap: SECTION_GAP,
+    onReorder: handleReorder,
+  });
 
   if (selectedKey !== null) {
     const entry = entries.find((candidate) => candidate.key === selectedKey);
@@ -524,37 +697,21 @@ export function CatalogBrowser({
   }
 
   const reportedError = query.data.reported.error;
+  const searching = search.trim().length > 0;
 
   return (
     <Frame frame={frame} theme={theme} padding={padding}>
-      <View style={styles.searchRow}>
-        <TextInput
-          style={styles.search}
+      <View style={styles.search}>
+        <Field
+          theme={theme}
+          icon="Search"
           value={search}
           onChangeText={setSearch}
           placeholder={catalog.searchPlaceholder}
-          placeholderTextColor={theme.colors.foregroundMuted}
           autoCorrect={false}
           autoCapitalize="none"
         />
-        <TypeFilterButton
-          theme={theme}
-          active={type !== null}
-          open={filterOpen}
-          onPress={() => setFilterOpen((open) => !open)}
-        />
       </View>
-      {filterOpen ? (
-        <TypeFilterMenu
-          theme={theme}
-          counts={counts}
-          selected={type}
-          onSelect={(next) => {
-            setSelectedType(next);
-            setFilterOpen(false);
-          }}
-        />
-      ) : null}
       {/* Every provider reaches this screen. A provider whose skill directories
           nobody has documented still reports what its session loaded, so the
           Skills list renders that and says where it came from. */}
@@ -565,27 +722,27 @@ export function CatalogBrowser({
         </Text>
       ) : null}
       {reportedError ? <Text style={styles.reportedError}>{reportedError}</Text> : null}
-      {visible.length === 0 && reportedError == null ? (
+      {sections.length === 0 && reportedError == null ? (
         <Text style={styles.message}>
-          {search.trim().length > 0 ? catalog.noMatchMessage : catalog.emptyMessage}
+          {searching ? catalog.noMatchMessage : catalog.emptyMessage}
         </Text>
       ) : null}
-      {visible.map((entry) => (
-        <Pressable key={entry.key} style={styles.row} onPress={() => setSelectedKey(entry.key)}>
-          <View style={styles.titleLine}>
-            <Text style={styles.name} numberOfLines={1}>
-              {entry.name}
-              {entry.detail.kind === "reported" && entry.detail.argumentHint ? (
-                <Text style={styles.hint}> {entry.detail.argumentHint}</Text>
-              ) : null}
-            </Text>
-            <TypePill theme={theme} type={entry.type} height={TITLE_LINE_HEIGHT} />
-          </View>
-          <Text style={styles.description} numberOfLines={2}>
-            {entry.description}
-          </Text>
-        </Pressable>
-      ))}
+      <View style={styles.sections}>
+        {sections.map((section, index) => (
+          <TypeSectionView
+            key={section.type}
+            theme={theme}
+            styles={styles}
+            section={section}
+            index={index}
+            collapsed={prefs.collapsed.has(section.type)}
+            searching={searching}
+            sortable={sortable}
+            onToggle={() => prefs.toggleCollapsed(section.type)}
+            onSelect={setSelectedKey}
+          />
+        ))}
+      </View>
     </Frame>
   );
 }
