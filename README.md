@@ -1,12 +1,17 @@
-# Skills
+# Skills Enhanced
 
 A [Paseo](https://paseo.sh) plugin that lists the agent skills and the session commands available
 to an agent session, shows where each one comes from, renders a skill's `SKILL.md`, and invokes
 either.
 
-Fork of the [`skills` plugin](https://github.com/gpambrozio/paseo-plugins/tree/main/skills) from
-gpambrozio/paseo-plugins, under the MIT license; the original copyright is retained in
-[LICENSE](LICENSE).
+![Skills Enhanced: the Skills tab with its type filter open, beside the Commands tab](assets/screenshot.png)
+
+Skills Enhanced is a fork of the [`skills` plugin](https://github.com/gpambrozio/paseo-plugins/tree/main/skills)
+from gpambrozio/paseo-plugins, under the MIT license; the original copyright is retained in
+[LICENSE](LICENSE). On top of upstream it gives session commands their own pill, popover, tab and
+Command Center item, shows a type pill on every row, and adds a filter that narrows a list to one
+type. Its plugin id is `paseo-skills`, distinct from upstream's `skills`, so both can be installed
+side by side.
 
 Works with every provider. Claude, Codex, and Hermes additionally get their skill files scanned
 off disk, which is what gives a skill a source, a path, and a rendered body; every other provider
@@ -18,13 +23,13 @@ Requires the Paseo CLI, daemon, and app **0.11.0 or newer**. The daemon needs
 `"pluginsEnabled": true` in its `config.json`.
 
 ```bash
-paseo plugin add git:https://github.com/Eros-H/Skills.git
+paseo plugin add git:https://github.com/Eros-H/Skills-Enhanced.git
 ```
 
 Or from a local checkout on the daemon host:
 
 ```bash
-paseo plugin add /path/to/paseo-skills
+paseo plugin add /path/to/Skills-Enhanced
 ```
 
 The plugin is source only, and everything it imports at runtime the host provides. Plugin code is
@@ -80,7 +85,8 @@ A failed reload stays failed; Paseo does not restore the previous code.
 | `client/pill.tsx`                   | The composer pills and the registration loop that owns them. |
 | `client/skills-query.tsx`           | The `skills.list` query every panel, popover and pill shares. |
 
-`docs/design.md` records why it is shaped this way. Read it before changing discovery.
+`OVERVIEW.md` is the listing page on [paseo.sh/plugins](https://paseo.sh/plugins); `assets/` holds
+its icon and screenshot. `docs/design.md` records why it is shaped this way. Read it before changing discovery.
 
 ## License
 

@@ -1,8 +1,8 @@
 status: canonical
 
-# Skills
+# Skills Enhanced
 
-- Repo class: public (`https://github.com/Eros-H/Skills`).
+- Repo class: public (`https://github.com/Eros-H/Skills-Enhanced`).
 - Working branch: `main`.
 - Text language for commits, PRs, UI, and docs: English.
 - Author for commits: `Eros-H <ehrodm@gmail.com>`; no co-author line.
@@ -36,6 +36,7 @@ argue for, not a step to take.
 | Doc                        | What's in it                                                              |
 | -------------------------- | ------------------------------------------------------------------------- |
 | `README.md`                | Install, the dev loop, and what each file owns.                           |
+| `OVERVIEW.md`              | The paseo.sh/plugins listing page; no install commands allowed in it.      |
 | `docs/design.md`           | Why it is shaped this way, and what it deliberately does not do.          |
 | `docs/execution-ledger.md` | Every decision taken while building it, and what each costs if it's wrong. |
 

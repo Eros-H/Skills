@@ -1,11 +1,28 @@
 # Changelog
 
-Notable changes to `skills`. The other plugins in this repository version separately.
+Notable changes to Skills Enhanced (plugin id `paseo-skills`).
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers
-follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every version is published to npm
-as `@gpambrozio/paseo-skills` and tagged here, so a version is something to install and a line to
-read before you move.
+follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions up to 0.4.0 are the
+upstream `skills` plugin from gpambrozio/paseo-plugins, published to npm as
+`@gpambrozio/paseo-skills`. From 0.5.0 every version is a Git tag in this repository.
+
+## [0.5.0] — 2026-11-28
+
+### Added
+
+- **Commands have their own list.** Session commands such as `/clear` and `/compact` get a
+  **Commands** composer pill, popover, tab and Command Center item, built from the same browser as
+  Skills, instead of sharing the skills list.
+- **Every row shows its type** — Built-in, Project, Repository, Personal, Admin or Plugin — and both
+  lists are ordered by type, then name.
+- **A type filter** beside the search field narrows a list to one of the types it holds.
+- A listing overview, icon and screenshot for paseo.sh/plugins.
+
+### Changed
+
+- Released as **Skills Enhanced**, with the plugin id `paseo-skills` so it installs alongside
+  upstream's `skills`.
 
 ## [0.4.0] — 2026-10-01
 
